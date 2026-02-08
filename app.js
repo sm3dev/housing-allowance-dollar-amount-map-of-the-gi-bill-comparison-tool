@@ -20,6 +20,46 @@ const state = {
     locations: {} // Will store unique locations with coordinates
 };
 
+// Loading state management
+const loadingState = {
+    isVisible: false,
+    minDisplayTime: 150  // Minimum ms to show loading to prevent flash
+};
+
+/**
+ * Show loading indicator
+ */
+function showLoading() {
+    const loadingEl = document.getElementById('loading');
+    loadingEl.classList.remove('hidden');
+    loadingState.isVisible = true;
+    loadingState.startTime = Date.now();
+}
+
+/**
+ * Hide loading indicator with minimum display time
+ */
+function hideLoading() {
+    if (!loadingState.isVisible) return;
+
+    const loadingEl = document.getElementById('loading');
+    const elapsed = Date.now() - loadingState.startTime;
+    const remaining = Math.max(0, loadingState.minDisplayTime - elapsed);
+
+    setTimeout(() => {
+        loadingEl.classList.add('hidden');
+        loadingState.isVisible = false;
+    }, remaining);
+}
+
+/**
+ * Update loading message
+ */
+function setLoadingMessage(message) {
+    const messageEl = document.getElementById('loading-message');
+    if (messageEl) messageEl.textContent = message;
+}
+
 // Initialize application
 document.addEventListener('DOMContentLoaded', () => {
     initializeMap();
@@ -126,6 +166,7 @@ async function loadInstitutionData() {
         renderMarkers();
 
         // Hide loading indicator
+        setLoadingMessage('Loading institution data...'); // Reset to default
         loading.classList.add('hidden');
 
         console.log(`Loaded ${state.institutions.length} institutions`);
@@ -402,27 +443,27 @@ function setupEventListeners() {
 
     higherEdCheckbox.addEventListener('change', (e) => {
         state.showHigherEd = e.target.checked;
-        filterInstitutions();
+        filterInstitutions(true);  // Show loading
     });
 
     k12Checkbox.addEventListener('change', (e) => {
         state.showK12 = e.target.checked;
-        filterInstitutions();
+        filterInstitutions(true);  // Show loading
     });
 
     technicalCheckbox.addEventListener('change', (e) => {
         state.showTechnical = e.target.checked;
-        filterInstitutions();
+        filterInstitutions(true);  // Show loading
     });
 
     flightCheckbox.addEventListener('change', (e) => {
         state.showFlight = e.target.checked;
-        filterInstitutions();
+        filterInstitutions(true);  // Show loading
     });
 
     employersCheckbox.addEventListener('change', (e) => {
         state.showEmployers = e.target.checked;
-        filterInstitutions();
+        filterInstitutions(true);  // Show loading
     });
 
     // BAH range filters
@@ -548,31 +589,53 @@ function setupEventListeners() {
 
 /**
  * Filter institutions based on current filters
+ * @param {boolean} showLoadingIndicator - Whether to show loading during operation
  */
-function filterInstitutions() {
-    state.filteredInstitutions = state.institutions.filter(institution => {
-        // Category filter
-        if (!shouldDisplayInstitution(institution)) {
-            return false;
-        }
+function filterInstitutions(showLoadingIndicator = false) {
+    if (showLoadingIndicator) {
+        showLoading();
+        setLoadingMessage('Filtering institutions...');
+    }
 
-        // BAH filter
-        if (institution.bah < state.minBAH || institution.bah > state.maxBAH) {
-            return false;
-        }
-
-        // Search filter
-        if (state.searchTerm.length >= 2) {
-            const searchableText = `${institution.name} ${institution.city} ${institution.state} ${institution.zip}`.toLowerCase();
-            if (!searchableText.includes(state.searchTerm)) {
+    // Use requestAnimationFrame to allow UI update before computation
+    const performFilter = () => {
+        state.filteredInstitutions = state.institutions.filter(institution => {
+            // Category filter
+            if (!shouldDisplayInstitution(institution)) {
                 return false;
             }
+
+            // BAH filter
+            if (institution.bah < state.minBAH || institution.bah > state.maxBAH) {
+                return false;
+            }
+
+            // Search filter
+            if (state.searchTerm.length >= 2) {
+                const searchableText = `${institution.name} ${institution.city} ${institution.state} ${institution.zip}`.toLowerCase();
+                if (!searchableText.includes(state.searchTerm)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        renderMarkers();
+
+        if (showLoadingIndicator) {
+            // Ensure rendering completes before hiding loading
+            requestAnimationFrame(() => {
+                hideLoading();
+            });
         }
+    };
 
-        return true;
-    });
-
-    renderMarkers();
+    if (showLoadingIndicator) {
+        requestAnimationFrame(performFilter);
+    } else {
+        performFilter();
+    }
 }
 
 /**
