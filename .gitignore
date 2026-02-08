@@ -27,6 +27,11 @@ read_excel.py
 *.tmp
 *.log
 
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
 # Editor Files
 .vscode/
 .idea/
