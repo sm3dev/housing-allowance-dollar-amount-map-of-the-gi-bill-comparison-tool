@@ -1,0 +1,38 @@
+# System Files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# Claude Code
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+*.egg-info/
+
+# Source Data Files (too large for git)
+ComparisonToolData.xlsx
+ComparisonToolData.csv
+excel_extract/
+
+# Temporary Files
+read_excel.py
+*.tmp
+*.log
+
+# Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Optional: Uncomment if institutions.json is too large for your repo
+# institutions.json

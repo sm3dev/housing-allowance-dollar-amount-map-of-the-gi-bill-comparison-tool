@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GI Bill Housing Benefit Map</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+
+    <!-- Marker Cluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <!-- Custom CSS for map elements -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="overflow-hidden">
+    <!-- Header -->
+    <header class="absolute top-0 left-0 right-0 bg-gradient-to-r from-blue-600 to-blue-800 text-white px-8 py-4 shadow-lg z-[1000]">
+        <h1 class="text-2xl font-bold mb-1">GI Bill Housing Benefit Map</h1>
+        <p class="text-sm opacity-90">Visualize VA housing allowance amounts for institutions across the US</p>
+    </header>
+
+    <!-- Control Panel -->
+    <div id="control-panel" class="absolute top-24 right-5 w-80 max-h-[calc(100vh-7rem)] bg-white rounded-xl shadow-2xl z-[999] overflow-hidden transition-transform duration-300">
+        <button id="toggle-panel" class="absolute -left-12 top-0 w-12 h-12 bg-white border-none rounded-l-lg shadow-lg cursor-pointer text-2xl text-gray-800 flex items-center justify-center hover:bg-gray-100 transition-colors">
+            <span>&#9776;</span>
+        </button>
+
+        <div id="panel-content" class="p-6 max-h-[calc(100vh-7rem)] overflow-y-auto">
+            <!-- Statistics -->
+            <div class="mb-6 pb-6 border-b border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-800">Statistics</h3>
+                <div class="flex justify-between items-center py-2">
+                    <span class="text-sm text-gray-600">Visible Institutions:</span>
+                    <span id="visible-count" class="text-xl font-semibold text-blue-600">0</span>
+                </div>
+                <div class="flex justify-between items-center py-2">
+                    <span class="text-sm text-gray-600">Total Institutions:</span>
+                    <span id="total-count" class="text-xl font-semibold text-blue-600">0</span>
+                </div>
+            </div>
+
+            <!-- Search -->
+            <div class="mb-6 pb-6 border-b border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-800">Search</h3>
+                <input
+                    type="text"
+                    id="search-input"
+                    placeholder="Search by institution or location..."
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    aria-label="Search institutions"
+                />
+                <div id="search-results" class="mt-2 max-h-52 overflow-y-auto"></div>
+            </div>
+
+            <!-- Institution Type Filter -->
+            <div class="mb-6 pb-6 border-b border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-800">Institution Category</h3>
+                <div class="space-y-2">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="filter-higher-ed"
+                            checked
+                            class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                        />
+                        <span class="text-sm text-gray-700">🎓 Higher Education <span id="higher-ed-count" class="text-gray-500">(0)</span></span>
+                    </label>
+                    <div class="ml-6 text-xs text-gray-500">Universities, Colleges, Community Colleges</div>
+
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="filter-k12"
+                            checked
+                            class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                        />
+                        <span class="text-sm text-gray-700">🏫 K-12 Schools <span id="k12-count" class="text-gray-500">(0)</span></span>
+                    </label>
+                    <div class="ml-6 text-xs text-gray-500">High Schools, Middle Schools, Elementary</div>
+
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="filter-technical"
+                            checked
+                            class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                        />
+                        <span class="text-sm text-gray-700">🔧 Technical/Vocational <span id="technical-count" class="text-gray-500">(0)</span></span>
+                    </label>
+                    <div class="ml-6 text-xs text-gray-500">Technical Colleges, Vocational Schools, Trade Programs</div>
+
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="filter-flight"
+                            checked
+                            class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                        />
+                        <span class="text-sm text-gray-700">✈️ Flight Schools <span id="flight-count" class="text-gray-500">(0)</span></span>
+                    </label>
+
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="filter-employers"
+                            checked
+                            class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                        />
+                        <span class="text-sm text-gray-700">💼 Employers/OJT <span id="employers-count" class="text-gray-500">(0)</span></span>
+                    </label>
+                    <div class="ml-6 text-xs text-gray-500">On-the-Job Training Programs</div>
+                </div>
+            </div>
+
+            <!-- BAH Filter -->
+            <div class="mb-6 pb-6 border-b border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-800">Filter by BAH Amount</h3>
+                <div class="mb-4">
+                    <div class="flex justify-between text-xs text-gray-600 mb-2">
+                        <span id="min-bah-label">$0</span>
+                        <span id="max-bah-label">$6,000</span>
+                    </div>
+
+                    <!-- Min BAH -->
+                    <div class="flex items-center gap-3 mb-3">
+                        <label for="min-bah" class="text-sm font-medium min-w-[40px]">Min:</label>
+                        <input
+                            type="range"
+                            id="min-bah"
+                            min="0"
+                            max="6000"
+                            value="0"
+                            step="100"
+                            class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                            aria-label="Minimum BAH filter"
+                        />
+                        <input
+                            type="number"
+                            id="min-bah-text"
+                            min="0"
+                            max="6000"
+                            value="0"
+                            step="100"
+                            placeholder="$0"
+                            class="w-24 px-3 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-blue-600 text-right focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                    </div>
+
+                    <!-- Max BAH -->
+                    <div class="flex items-center gap-3 mb-3">
+                        <label for="max-bah" class="text-sm font-medium min-w-[40px]">Max:</label>
+                        <input
+                            type="range"
+                            id="max-bah"
+                            min="0"
+                            max="6000"
+                            value="6000"
+                            step="100"
+                            class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                            aria-label="Maximum BAH filter"
+                        />
+                        <input
+                            type="number"
+                            id="max-bah-text"
+                            min="0"
+                            max="6000"
+                            value="6000"
+                            step="100"
+                            placeholder="$6,000"
+                            class="w-24 px-3 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-blue-600 text-right focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                    </div>
+                </div>
+                <button id="reset-filters" class="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-800 hover:bg-gray-50 hover:border-blue-600 hover:text-blue-600 transition-all">
+                    Reset Filters
+                </button>
+            </div>
+
+            <!-- Legend -->
+            <div class="mb-6 pb-6 border-b border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-800">BAH Range Legend</h3>
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="w-6 h-6 rounded-full border-2 border-white shadow-md bg-green-500"></span>
+                    <span class="text-sm">$0 - $1,500</span>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="w-6 h-6 rounded-full border-2 border-white shadow-md bg-yellow-500"></span>
+                    <span class="text-sm">$1,500 - $2,500</span>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="w-6 h-6 rounded-full border-2 border-white shadow-md bg-orange-500"></span>
+                    <span class="text-sm">$2,500 - $3,500</span>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="w-6 h-6 rounded-full border-2 border-white shadow-md bg-red-500"></span>
+                    <span class="text-sm">$3,500+</span>
+                </div>
+            </div>
+
+            <!-- Info -->
+            <div>
+                <p class="text-sm text-gray-600 leading-relaxed mb-3">
+                    <strong class="text-gray-800">About:</strong> This map displays VA GI Bill housing allowances (BAH)
+                    for approved institutions. Dollar amounts are shown directly on map markers.
+                    Click markers for detailed information.
+                </p>
+                <div class="mb-3 p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">
+                    <strong>Note:</strong> <span id="excluded-count">0</span> institutions with coordinate mismatches have been excluded from the map.
+                </div>
+                <p class="text-xs text-gray-500">
+                    Data source: VA GI Bill Comparison Tool (2024)
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map" class="absolute top-20 left-0 right-0 bottom-0 z-0"></div>
+
+    <!-- Loading Indicator -->
+    <div id="loading" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-12 py-8 rounded-xl shadow-2xl text-center z-[2000]">
+        <div class="spinner w-12 h-12 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+        <p class="text-gray-700">Loading institution data...</p>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+
+    <!-- Marker Cluster JS -->
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <!-- Custom JS -->
+    <script src="app.js"></script>
+</body>
+</html>
